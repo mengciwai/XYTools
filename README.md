@@ -1,0 +1,90 @@
+# XYTools
+
+面向 **《魔兽世界：无限》（国服 / WoW Forever）** 的模块化 [EllesmereUI](https://ellesmereui.com/) 扩展插件集。
+
+通过 EllesmereUI 官方 `PLUGINS_API`（v7）与 `SKINNING_API`（v4）构建，原生集成至 EllesmereUI 设置面板、全局搜索、主题换肤与解锁模式（Unlock Mode）。
+
+---
+
+## 目录结构
+
+```text
+ell-ext/
+├── .gitattributes              # 统一 LF 换行符，便于多台 PC 协作
+├── .gitignore
+├── .luarc.json                 # Lua 5.1 + WoW/EUI 全局符号提示
+├── .vscode/                    # 推荐扩展 (sumneko.lua / ketho.wow-api)
+├── scripts/
+│   └── link-addon.ps1          # Windows 一键创建 Junction 软链接到 WoW AddOns
+└── XYTools/                    # 插件本体（目录名与 .toc 一致）
+    ├── XYTools.toc             # Interface: 16001 (WoW Forever) + 12.x 兼容
+    ├── Locales.lua             # 简体中文 / 英文双语
+    ├── Core.lua                # SavedVariables、模块注册中心、EUI 主题同步
+    ├── PluginPanel.lua         # EllesmereUI.RegisterPlugin / Unlock Mode / 斜杠命令
+    └── Modules/
+        └── ChatBar.lua         # 一期模块：快捷聊天频道条
+```
+
+---
+
+## 一期功能：快捷聊天频道条（ChatBar）
+
+弥补 EllesmereUI Chat 模块缺少快捷频道切换入口的空白：
+
+* **一键切换常用频道**：默认展示 `说 / 喊 / 队 / 团 / 会 / 综 / 交 / 世 / 组 / 掷`，并可在设置中按需开启 `团队通知 / 战场 / 官员 / 密语回复 / 就位确认`。
+* **国服动态数字频道匹配**：通过 `GetChannelList()` 按名称关键词自动识别当前角色的**综合 / 交易 / 大脚世界频道 / 寻求组队**编号，无需死记 `/1` `/2` `/4` `/5`。
+* **切换频道保留已输入草稿**：输入框已有未发送文字时点击其他频道按钮，自动切换频道前缀且保留草稿（已针对 12.x Secret Strings 做安全隔离）。
+* **12.1 引擎防污染设计**：不 Hook 暴雪 `ChatFrameEditBox` 焦点/显示事件，并在副本/PvP 聊天锁定期（`C_ChatInfo.InChatMessagingLockdown()`）安全防护。
+* **EllesmereUI 深度集成**：
+  * 设置面板独立分区：`XY 工具箱 -> 快捷聊天条`（常规 / 频道开关 / 外观布局三页签），支持 EUI 全局搜索。
+  * 解锁模式（Unlock Mode）：打开 EUI 解锁模式即可自由拖拽与吸附对齐，点击移动框小齿轮直达设置页。
+  * 主题同步：通过 `EllesmereUI.RegisterSkin` 实时跟随 EUI 底色、字体与强调色。
+
+---
+
+## 多 PC 快速部署与游戏内验证
+
+### 1. 在家里电脑克隆仓库并建立软链接
+
+```powershell
+git clone https://github.com/mengciwai/XYTools.git
+cd XYTools
+
+# 方式 A：自动扫描本机 WoW 客户端并交互选择 AddOns 目录
+.\scripts\link-addon.ps1
+
+# 方式 B：直接指定你的魔兽世界无限客户端 AddOns 目录
+.\scripts\link-addon.ps1 -AddOnsPath "D:\World of Warcraft\<你的无限服目录>\Interface\AddOns"
+```
+
+如需解除链接（不会删除源码）：
+
+```powershell
+.\scripts\link-addon.ps1 -AddOnsPath "D:\World of Warcraft\<你的无限服目录>\Interface\AddOns" -Unlink
+```
+
+> 建议游戏内同时安装 `BugGrabber` + `BugSack`，方便第一时间捕获任何 Lua 报错。
+
+### 2. 回家进游戏验证清单
+
+1. **角色选择界面 -> 插件**：确认列表中出现 `XYTools`（且未标红过期；若客户端小版本号更新导致标红，可先勾选“加载过期插件”并用 `/dump select(4, GetBuildInfo())` 查看当前版本号后更新 `XYTools.toc`）。
+2. **默认界面检查**：进入游戏后左下角应出现快捷聊天条（默认 `说 喊 队 团 会 综 交 世 组 掷`，未组队/无公会/未加入的频道默认自动隐藏）。
+3. **频道切换测试**：
+   * 点击 `说`、`会`、`世`、`组` 等按钮，确认输入框激活并切到对应频道；
+   * 先输入一段文字不发送，再点另一个频道按钮，确认草稿保留且频道前缀正确切换；
+   * 点击 `掷`，确认执行 `/roll 1-100`。
+4. **EUI 设置面板测试**：
+   * 输入 `/xy` 或 `/xyt`，确认直接打开 EllesmereUI 面板并定位到侧边栏底部的 `XY 工具箱 -> 快捷聊天条`；
+   * 确认没有出现 EUI 的违规弹窗提示；
+   * 依次测试「常规 / 频道开关 / 外观布局」三页控件实时生效，并在 EUI 侧边栏搜索框搜「快捷聊天条」或「按钮宽度」确认全局搜索可命中。
+5. **EUI 解锁模式测试**：
+   * 点击设置页的「切换 EUI 解锁模式」（或直接打开 EUI 解锁模式），拖动 `XY 快捷聊天条` 到聊天框下方/上方对齐，退出解锁模式后 `/reload` 确认位置持久化。
+
+---
+
+## 后续扩展新模块规范
+
+得益于单插件多模块架构，后续新增第二个能力只需两步：
+
+1. 在 `XYTools/Modules/` 下新建 `NewFeature.lua`，定义 `defaults`、`OnEnable`、`GetPluginModuleSpec`（以及可选的 `GetUnlockElements` / `OnSkinUpdate` / `OnReset`），末尾调用 `ns:RegisterModule("NewFeature", Mod)`。
+2. 将 `Modules\NewFeature.lua` 添加到 `XYTools/XYTools.toc`（放在 `PluginPanel.lua` 之前）。

@@ -1,0 +1,20 @@
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE local files
+.idea/
+*.swp
+*.swo
+.vscode/*.local.json
+
+# Build / packaging outputs
+dist/
+.release/
+*.zip
+
+# Local temporary / reference files
+*.bak
+*.tmp
+.ref/

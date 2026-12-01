@@ -1,0 +1,43 @@
+{
+    "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+    "runtime.version": "Lua 5.1",
+    "workspace.checkThirdParty": false,
+    "diagnostics.globals": [
+        "EllesmereUI",
+        "EUI_CLIENT_BLOCKED",
+        "XYToolsDB",
+        "CreateFrame",
+        "UIParent",
+        "GameTooltip",
+        "DEFAULT_CHAT_FRAME",
+        "STANDARD_TEXT_FONT",
+        "ChatFrameUtil",
+        "ChatFrame_OpenChat",
+        "ChatTypeInfo",
+        "C_ChatInfo",
+        "C_Timer",
+        "GetLocale",
+        "GetBuildInfo",
+        "GetChannelList",
+        "IsInGroup",
+        "IsInRaid",
+        "IsInGuild",
+        "IsInInstance",
+        "UnitIsGroupLeader",
+        "UnitIsGroupAssistant",
+        "InCombatLockdown",
+        "RandomRoll",
+        "DoReadyCheck",
+        "SlashCmdList",
+        "LE_PARTY_CATEGORY_INSTANCE",
+        "LE_PARTY_CATEGORY_HOME",
+        "RAID_CLASS_COLORS",
+        "UnitClass",
+        "IsShiftKeyDown",
+        "issecretvalue",
+        "C_GuildInfo"
+    ],
+    "diagnostics.disable": [
+        "lowercase-global"
+    ]
+}
