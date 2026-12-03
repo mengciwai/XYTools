@@ -35,7 +35,12 @@
         "UnitClass",
         "IsShiftKeyDown",
         "issecretvalue",
-        "C_GuildInfo"
+        "C_GuildInfo",
+        "GetInstanceInfo",
+        "UnitName",
+        "GetRealmName",
+        "SendChatMessage",
+        "INSTANCE_RESET_SUCCESS"
     ],
     "diagnostics.disable": [
         "lowercase-global"

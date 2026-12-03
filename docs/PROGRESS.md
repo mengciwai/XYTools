@@ -4,9 +4,11 @@
 
 ## 当前状态（2026-12-03）
 
-* **版本**：`v0.1.0`
+* **版本**：`v0.2.0`
 * **仓库**：`https://github.com/mengciwai/XYTools`（Public，`main` 分支）
-* **最新验证结果**：**一期骨架与 `ChatBar` 模块已在家里 PC 的国服《魔兽世界：无限》客户端验证通过。**
+* **最新验证结果**：
+  * 一期 `ChatBar` 模块已在家里 PC 国服《魔兽世界：无限》验证通过；
+  * 二期 `InstanceCD`（副本 CD 监控）模块已完成开发与静态检查，待回家 PC `git pull` + `/reload` 实测验证。
 
 ---
 
@@ -30,6 +32,17 @@
   - 切换频道保留已有草稿 + 12.1 Secret Value 与聊天锁定期防护
   - EUI 设置面板 3 页签（常规 / 频道开关 / 外观布局）+ 解锁模式自由拖拽对齐
 - [x] 家里 PC 国服无限服实战验证通过
+
+### Phase 2 — 副本 CD 监控 (`InstanceCD`)
+- [x] 调研 CurseForge（`Nova Instance Tracker` / `Instance Reset Timer` / `Forever Dungeon Tracker`）与 NGA（`WuxianCD`）机制
+- [x] `XYTools/Modules/InstanceCD.lua`：
+  - 支持 3 种 CD 规则模式可切换（默认「全局 1 小时 CD」，同时支持「同副本独立 1 小时 CD（含血色/厄运/玛拉顿分组）」与「经典滚动窗口 N 次/小时」）
+  - 战网账号共享 `SavedVariables` 持久化、可选「今日首趟豁免」、可调冷却时长（30~120 分钟）
+  - 跑尸/修理回同一未重置副本自动防误判，监听 `CHAT_MSG_SYSTEM` 重置提示（12.1 Secret Value 安全校验）
+  - 屏幕精简 HUD（状态灯 + 倒计时 + 底部进度条 + 悬停全账号进本明细），接入 EUI Unlock Mode 与主题同步
+  - 左键点击 HUD 一键通报 CD 到队伍/团队/副本频道（单人仅本地显示，12.1 聊天锁定期防护），右键直达设置面板
+  - 支持快捷斜杠命令：`/xy cd`、`/xy cd start`、`/xy cd clear`、`/xy cd announce`
+- [ ] 家里 PC 国服无限服进本/重置/通报实战验证
 
 ---
 

@@ -71,18 +71,43 @@ SLASH_XYTOOLS2 = "/xyt"
 SLASH_XYTOOLS3 = "/xytools"
 
 SlashCmdList.XYTOOLS = function(msg)
-    local cmd = (msg or ""):match("^%s*(%S*)"):lower()
+    local cmd, sub = (msg or ""):match("^%s*(%S*)%s*(%S*)")
+    cmd = (cmd or ""):lower()
+    sub = (sub or ""):lower()
 
     if cmd == "help" or cmd == "?" then
         ns:Print(L.SLASH_HELP)
         return
     end
 
+    if cmd == "cd" or cmd == "icd" then
+        local icd = ns:GetModule("InstanceCD")
+        if sub == "start" and icd and icd.ManualStartCD then
+            icd:ManualStartCD()
+            return
+        elseif sub == "clear" and icd and icd.ClearRecords then
+            icd:ClearRecords()
+            return
+        elseif (sub == "announce" or sub == "say" or sub == "report") and icd and icd.AnnounceCD then
+            icd:AnnounceCD()
+            return
+        elseif sub == "reset" and icd and icd.ResetPosition then
+            icd:ResetPosition()
+            ns:Print(L.ICD_MSG_POS_RESET)
+            return
+        end
+    end
+
     if cmd == "reset" then
         local chatBar = ns:GetModule("ChatBar")
-        if chatBar and chatBar.ResetPosition then
+        if (sub == "" or sub == "chat" or sub == "chatbar") and chatBar and chatBar.ResetPosition then
             chatBar:ResetPosition()
             ns:Print(L.MSG_POS_RESET)
+        end
+        local icd = ns:GetModule("InstanceCD")
+        if (sub == "" or sub == "cd" or sub == "icd") and icd and icd.ResetPosition then
+            icd:ResetPosition()
+            ns:Print(L.ICD_MSG_POS_RESET)
         end
         return
     end
@@ -95,6 +120,8 @@ SlashCmdList.XYTOOLS = function(msg)
     if EllesmereUI and EllesmereUI.OpenPlugin then
         if cmd == "chat" or cmd == "chatbar" then
             EllesmereUI.OpenPlugin(ns.ADDON_NAME, "ChatBar")
+        elseif cmd == "cd" or cmd == "icd" then
+            EllesmereUI.OpenPlugin(ns.ADDON_NAME, "InstanceCD")
         else
             EllesmereUI.OpenPlugin(ns.ADDON_NAME)
         end
