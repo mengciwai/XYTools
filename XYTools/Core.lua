@@ -1,7 +1,7 @@
 local addonName, ns = ...
 
 ns.ADDON_NAME = addonName
-ns.VERSION = "0.2.0"
+ns.VERSION = "0.3.0"
 ns.modules = {}
 ns.moduleOrder = {}
 ns.skin = nil

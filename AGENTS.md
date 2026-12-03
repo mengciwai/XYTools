@@ -25,7 +25,8 @@ XYTools/
 ├── Core.lua             # SavedVariables (XYToolsDB)、模块注册、EUI RegisterSkin 联动
 ├── Modules/
 │   ├── ChatBar.lua      # 一期模块：快捷聊天频道条（已在家中 PC 游戏内验证通过）
-│   └── InstanceCD.lua   # 二期模块：五人本 1 小时 CD 监控 HUD 与小队一键通报（待回家验证）
+│   ├── InstanceCD.lua   # 二期模块：五人本 1 小时 CD 监控 HUD 与小队一键通报（待回家验证）
+│   └── PadRing.lua      # 三期模块：无限服原生手柄多页自定义功能环与硬件探针（待回家验证）
 └── PluginPanel.lua      # 汇总所有模块调用 EllesmereUI.RegisterPlugin / Unlock Mode / 斜杠命令
 ```
 

@@ -98,6 +98,28 @@ SlashCmdList.XYTOOLS = function(msg)
         end
     end
 
+    if cmd == "pad" or cmd == "ring" or cmd == "padring" then
+        local padRing = ns:GetModule("PadRing")
+        if sub == "edit" and padRing and padRing.OpenEditor then
+            padRing:OpenEditor(1)
+            return
+        elseif (sub == "test" or sub == "open" or sub == "toggle") and padRing and padRing.TogglePreview then
+            padRing:TogglePreview()
+            return
+        elseif sub == "probe" and padRing and padRing.RunHardwareProbe then
+            padRing:RunHardwareProbe()
+            return
+        elseif sub == "key" and padRing and padRing.SetTriggerKey then
+            local keyArg = (msg or ""):match("^%s*%S+%s+%S+%s+(%S+)")
+            padRing:SetTriggerKey(keyArg or "NONE")
+            return
+        elseif sub == "reset" and padRing and padRing.ResetPosition then
+            padRing:ResetPosition()
+            ns:Print(L.PR_MSG_POS_RESET)
+            return
+        end
+    end
+
     if cmd == "reset" then
         local chatBar = ns:GetModule("ChatBar")
         if (sub == "" or sub == "chat" or sub == "chatbar") and chatBar and chatBar.ResetPosition then
@@ -108,6 +130,11 @@ SlashCmdList.XYTOOLS = function(msg)
         if (sub == "" or sub == "cd" or sub == "icd") and icd and icd.ResetPosition then
             icd:ResetPosition()
             ns:Print(L.ICD_MSG_POS_RESET)
+        end
+        local padRing = ns:GetModule("PadRing")
+        if (sub == "" or sub == "pad" or sub == "ring" or sub == "padring") and padRing and padRing.ResetPosition then
+            padRing:ResetPosition()
+            ns:Print(L.PR_MSG_POS_RESET)
         end
         return
     end
@@ -122,6 +149,8 @@ SlashCmdList.XYTOOLS = function(msg)
             EllesmereUI.OpenPlugin(ns.ADDON_NAME, "ChatBar")
         elseif cmd == "cd" or cmd == "icd" then
             EllesmereUI.OpenPlugin(ns.ADDON_NAME, "InstanceCD")
+        elseif cmd == "pad" or cmd == "ring" or cmd == "padring" then
+            EllesmereUI.OpenPlugin(ns.ADDON_NAME, "PadRing")
         else
             EllesmereUI.OpenPlugin(ns.ADDON_NAME)
         end

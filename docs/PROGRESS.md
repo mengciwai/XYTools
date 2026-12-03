@@ -4,11 +4,12 @@
 
 ## 当前状态（2026-12-03）
 
-* **版本**：`v0.2.0`
+* **版本**：`v0.3.0`
 * **仓库**：`https://github.com/mengciwai/XYTools`（Public，`main` 分支）
 * **最新验证结果**：
   * 一期 `ChatBar` 模块已在家里 PC 国服《魔兽世界：无限》验证通过；
-  * 二期 `InstanceCD`（副本 CD 监控）模块已完成开发与静态检查，待回家 PC `git pull` + `/reload` 实测验证。
+  * 二期 `InstanceCD`（副本 CD 监控）模块已完成开发与静态检查，待回家 PC `git pull` + `/reload` 实测验证；
+  * 三期 `PadRing`（多页手柄自定义功能环 + 硬件探针）已完成开发与静态检查，手柄专题规划见 `docs/GAMEPAD_PLAN.md`，待回家 PC 实测验证并同步完成 Phase 0 摸底。
 
 ---
 
@@ -43,6 +44,19 @@
   - 左键点击 HUD 一键通报 CD 到队伍/团队/副本频道（单人仅本地显示，12.1 聊天锁定期防护），右键直达设置面板
   - 支持快捷斜杠命令：`/xy cd`、`/xy cd start`、`/xy cd clear`、`/xy cd announce`
 - [ ] 家里 PC 国服无限服进本/重置/通报实战验证
+
+### Phase 3 — 多页手柄功能环 (`PadRing`) 与原生手柄拓展专题
+- [x] 调研无限服原生 Gamepad UI、EllesmereUI（`PadGamepadUI` / `PadNative`）、ConsolePort 及双设备（Xbox 标准手柄 + 联想拯救者 C700 掌机额外 4 键）方案，沉淀规划文档 `docs/GAMEPAD_PLAN.md`
+- [x] `XYTools/Modules/PadRing.lua`：
+  - 单键呼出多页 8 槽功能环（支持「点按开关 A 确认 / B 取消」与「按住呼出松手释放」双手感，兼容 C700 映射键 `[`/`F13` 与 Xbox `PADRSTICK` 等任意按键）
+  - 平级左右切环（默认 `LB / RB` 切页、十字键选槽，可选切换为十字键左右切页；同时支持右/左摇杆 360° 指向与鼠标/虚拟光标选向）
+  - 默认内置 4 页（可扩展 1~6 页）：`出行/常用`、`自动任务物品页`（动态扫描任务日志与背包可用任务物品）、`自动药水/食物页`、`技能/工具页`（原生集成副本 CD 一键通报、掷点、就位确认、快捷编辑与重载）
+  - 12.1 战斗安全设计：脱战预构建 `SecureActionButtonTemplate` + `pressAndHoldAction`/`typerelease` + `SecureHandlerWrapScript` 受保护分页与纯数学 8 扇区判定，战斗中可安全呼出、切页与吃药/放技能，无 taint 且兼容 `ActionButtonUseKeyDown` 任意值
+  - 内置独立拖拽槽位编辑器（`/xy pad edit`）直接从法术书/背包/坐骑/玩具/宏拖入，右键清空
+  - 内置 Phase 0 手柄硬件探针（`/xy pad probe` 或 EUI 设置面板一键触发），方便回家直接检测 C700 背键透传状态与 EUI 手柄状态
+  - 完整接入 `EllesmereUI.RegisterPlugin`（常规按键 / 环页配置 / 外观手感三页签）、`Unlock Mode` 与实时主题同步
+- [ ] 家里 PC 国服无限服实机验证 `PadRing`（含 Xbox & 拯救者 C700 串流、战斗内外施法/切页）
+- [ ] 家里 PC 完成 `docs/GAMEPAD_PLAN.md` Phase 0 摸底（`/fstack` 原生手柄按键/施法条框体名、`LB+RB+上` 任务追踪器焦点、`EllesmereUI SteamDeck d-pad helper` 背包试水），随后评估实施 Phase 2（`PadSkin` 原生手柄 EUI 换肤）
 
 ---
 
