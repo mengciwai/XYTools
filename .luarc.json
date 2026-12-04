@@ -70,7 +70,8 @@
         "SetOverrideBindingClick",
         "ClearOverrideBindings",
         "SecureHandlerExecute",
-        "SecureHandlerWrapScript"
+        "SecureHandlerWrapScript",
+        "EventRegistry"
     ],
     "diagnostics.disable": [
         "lowercase-global"

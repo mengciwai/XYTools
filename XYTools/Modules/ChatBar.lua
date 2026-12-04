@@ -9,20 +9,27 @@ local ChatBar = {}
 -------------------------------------------------------------------------------
 ChatBar.defaults = {
     enabled = true,
-    orientation = "horizontal", -- "horizontal" | "vertical"
+    dockMode = "belowInput",     -- "belowInput" | "free"
+    barVisibility = "always",    -- "always" | "mouseover" | "editbox"
+    matchChatWidth = true,       -- auto-stretch to chat input box width in dock mode
+    dockGap = 6,                 -- vertical gap below ChatFrame1EditBox
+    dockOffsetX = 0,
+    dockOffsetY = 0,
+    buttonStyle = "bar",         -- "bar" (minimal color strip) | "block" (tinted block)
+    orientation = "horizontal",  -- "horizontal" | "vertical"
     labelStyle = ns.IS_ZH and "zh" or "en", -- "zh" | "en"
     autoHideUnavailable = true,
     showTooltip = true,
     useEUITheme = true,
     showBarBg = true,
     buttonWidth = 28,
-    buttonHeight = 22,
-    buttonSpacing = 4,
-    barPadding = 4,
+    buttonHeight = 20,
+    buttonSpacing = 3,
+    barPadding = 3,
     fontSize = 12,
-    barAlpha = 0.85,
-    bgAlpha = 0.65,
-    pos = nil, -- { point, relPoint, x, y }
+    barAlpha = 0.90,
+    bgAlpha = 0.70,
+    pos = nil, -- { point, relPoint, x, y } (used in "free" mode)
     channels = {
         say = true,
         yell = true,
@@ -387,12 +394,83 @@ function ChatBar:DB()
     return ns:GetModuleDB("ChatBar")
 end
 
+-- Read a frame's screen rect in UIParent coordinate space without ever
+-- anchoring our frame into Blizzard's protected Edit Mode anchor chain.
+local function ReadSafeRect(frame)
+    if not frame or type(frame.GetLeft) ~= "function" then
+        return nil
+    end
+    local l, b, r, t = frame:GetLeft(), frame:GetBottom(), frame:GetRight(), frame:GetTop()
+    if not (l and b and r and t) then
+        return nil
+    end
+    if issecretvalue and (issecretvalue(l) or issecretvalue(b) or issecretvalue(r) or issecretvalue(t)) then
+        return nil
+    end
+    local fs = (frame.GetEffectiveScale and frame:GetEffectiveScale()) or 1
+    local us = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+    if fs <= 0 or us <= 0 then
+        return nil
+    end
+    local k = fs / us
+    return l * k, b * k, r * k, t * k
+end
+
+function ChatBar:ReadChatDockRect()
+    local eb = _G.ChatFrame1EditBox
+    local cf = _G.ChatFrame1
+    local ebL, ebB, ebR, ebT = ReadSafeRect(eb)
+    local cfL, cfB, cfR, cfT = ReadSafeRect(cf)
+
+    if ebL and ebR and ebB then
+        -- If the user enabled EUI's "Input on Top", ChatFrame1EditBox sits near
+        -- the top of ChatFrame1; dock below ChatFrame1 instead of over chat text.
+        if cfB and cfL and cfR and ebB > (cfB + 20) then
+            local left = cfL - 10
+            local right = cfR + 10
+            return left, cfB - 6, math.max(120, right - left)
+        end
+        return ebL, ebB, math.max(120, ebR - ebL)
+    end
+
+    if cfL and cfB and cfR then
+        local left = cfL - 10
+        local right = cfR + 10
+        return left, cfB - 34, math.max(120, right - left)
+    end
+
+    return nil
+end
+
+function ChatBar:IsDocked()
+    return (self:DB().dockMode or "belowInput") == "belowInput"
+end
+
 function ChatBar:ApplyPosition()
     if not self.frame then
         return
     end
     local db = self:DB()
     self.frame:ClearAllPoints()
+
+    if self:IsDocked() then
+        local dockL, dockB = self:ReadChatDockRect()
+        if dockL and dockB then
+            local gap = db.dockGap
+            if gap == nil then gap = 6 end
+            local ox = db.dockOffsetX or 0
+            local oy = db.dockOffsetY or 0
+            self.frame:SetPoint(
+                "TOPLEFT",
+                UIParent,
+                "BOTTOMLEFT",
+                math.floor(dockL + ox + 0.5),
+                math.floor(dockB - gap + oy + 0.5)
+            )
+            return
+        end
+    end
+
     if db.pos and db.pos.point then
         self.frame:SetPoint(
             db.pos.point,
@@ -420,6 +498,9 @@ end
 function ChatBar:ResetPosition()
     local db = self:DB()
     db.pos = nil
+    db.dockGap = 6
+    db.dockOffsetX = 0
+    db.dockOffsetY = 0
     self:ApplyPosition()
 end
 
@@ -428,10 +509,28 @@ function ChatBar:UpdateHoverAlpha()
         return
     end
     local db = self:DB()
-    if self._isHovered then
+    if not db.enabled or (self._visibleCount or 0) == 0 then
+        self.frame:Hide()
+        return
+    end
+
+    local vis = db.barVisibility or "always"
+    if vis == "editbox" then
+        local showNow = (self._editBoxActive == true) or (self._isHovered == true)
+        self.frame:SetShown(showNow)
+        if showNow then
+            self.frame:SetAlpha(1.0)
+        end
+        return
+    end
+
+    self.frame:Show()
+    if vis == "mouseover" then
+        self.frame:SetAlpha(self._isHovered and 1.0 or 0.0)
+    elseif self._isHovered then
         self.frame:SetAlpha(1.0)
     else
-        self.frame:SetAlpha(db.barAlpha or 0.85)
+        self.frame:SetAlpha(db.barAlpha or 0.90)
     end
 end
 
@@ -462,18 +561,20 @@ function ChatBar:CreateBarFrame()
     bar.bg:SetAllPoints()
     bar.borders = CreateBorder(bar, 1, 1, 1, 0.14)
 
-    -- Standalone Shift+Drag fallback when EllesmereUI Unlock Mode is not present
+    -- Standalone Shift+Drag fallback (only active in free positioning mode)
     bar:RegisterForDrag("LeftButton")
     bar:SetScript("OnDragStart", function(f)
-        if IsShiftKeyDown() and not (InCombatLockdown and InCombatLockdown()) then
+        if not ChatBar:IsDocked() and IsShiftKeyDown() and not (InCombatLockdown and InCombatLockdown()) then
             f:StartMoving()
         end
     end)
     bar:SetScript("OnDragStop", function(f)
         f:StopMovingOrSizing()
-        local point, _, relPoint, x, y = f:GetPoint(1)
-        if point then
-            ChatBar:SavePosition(point, relPoint, x, y)
+        if not ChatBar:IsDocked() then
+            local point, _, relPoint, x, y = f:GetPoint(1)
+            if point then
+                ChatBar:SavePosition(point, relPoint, x, y)
+            end
         end
     end)
 
@@ -606,22 +707,43 @@ function ChatBar:PaintButtonState(btn, hovered)
 
     local r, g, b = GetChannelColor(btn.def, btn._dynamicId)
     local avail = btn._available == true
+    local style = db.buttonStyle or "bar"
 
+    if style == "block" then
+        btn.accentBar:Hide()
+        if hovered and avail then
+            btn.bg:SetColorTexture(r * 0.36 + 0.06, g * 0.36 + 0.06, b * 0.36 + 0.06, 0.92)
+            btn.borders:SetColor(r, g, b, 0.95)
+            btn.label:SetTextColor(1, 1, 1, 1.0)
+        elseif avail then
+            btn.bg:SetColorTexture(r * 0.24, g * 0.24, b * 0.24, 0.78)
+            btn.borders:SetColor(r, g, b, 0.35)
+            btn.label:SetTextColor(r, g, b, 0.98)
+        else
+            btn.bg:SetColorTexture(palette.panelR, palette.panelG, palette.panelB, 0.40)
+            btn.borders:SetColor(1, 1, 1, 0.05)
+            btn.label:SetTextColor(0.55, 0.55, 0.55, 0.50)
+        end
+        return
+    end
+
+    -- Minimal color strip style ("bar", default - sleek OSTools / EUI look)
+    btn.accentBar:Show()
     if hovered and avail then
-        btn.bg:SetColorTexture(palette.panelR + 0.08, palette.panelG + 0.09, palette.panelB + 0.10, 0.95)
+        btn.bg:SetColorTexture(palette.panelR + 0.08, palette.panelG + 0.09, palette.panelB + 0.10, 0.92)
         btn.borders:SetColor(palette.accentR, palette.accentG, palette.accentB, 0.95)
         btn.accentBar:SetColorTexture(r, g, b, 1.0)
         btn.label:SetTextColor(r, g, b, 1.0)
     elseif avail then
-        btn.bg:SetColorTexture(palette.panelR + 0.02, palette.panelG + 0.025, palette.panelB + 0.03, 0.88)
-        btn.borders:SetColor(1, 1, 1, 0.10)
-        btn.accentBar:SetColorTexture(r, g, b, 0.78)
+        btn.bg:SetColorTexture(palette.panelR + 0.015, palette.panelG + 0.02, palette.panelB + 0.025, 0.72)
+        btn.borders:SetColor(1, 1, 1, 0.08)
+        btn.accentBar:SetColorTexture(r, g, b, 0.80)
         btn.label:SetTextColor(r, g, b, 0.95)
     else
-        btn.bg:SetColorTexture(palette.panelR, palette.panelG, palette.panelB, 0.45)
-        btn.borders:SetColor(1, 1, 1, 0.05)
+        btn.bg:SetColorTexture(palette.panelR, palette.panelG, palette.panelB, 0.38)
+        btn.borders:SetColor(1, 1, 1, 0.04)
         btn.accentBar:SetColorTexture(r, g, b, 0.22)
-        btn.label:SetTextColor(0.55, 0.55, 0.55, 0.55)
+        btn.label:SetTextColor(0.55, 0.55, 0.55, 0.50)
     end
 end
 
@@ -632,6 +754,7 @@ function ChatBar:Refresh()
     end
 
     if not db.enabled then
+        self._visibleCount = 0
         self.frame:Hide()
         return
     end
@@ -642,7 +765,7 @@ function ChatBar:Refresh()
         fontPath = STANDARD_TEXT_FONT, fontFlags = "OUTLINE",
     }
 
-    local bgAlpha = db.bgAlpha or 0.65
+    local bgAlpha = db.bgAlpha or 0.70
     if db.showBarBg then
         self.frame.bg:SetColorTexture(palette.panelR, palette.panelG, palette.panelB, bgAlpha)
         self.frame.bg:Show()
@@ -653,12 +776,13 @@ function ChatBar:Refresh()
         self.frame.borders:SetShown(false)
     end
 
+    local isDocked = self:IsDocked()
+    local isVertical = (not isDocked) and (db.orientation == "vertical")
     local btnW = db.buttonWidth or 28
-    local btnH = db.buttonHeight or 22
-    local spacing = db.buttonSpacing or 4
-    local pad = db.showBarBg and (db.barPadding or 4) or 0
+    local btnH = db.buttonHeight or 20
+    local spacing = db.buttonSpacing or 3
+    local pad = db.showBarBg and (db.barPadding or 3) or 0
     local fontSize = db.fontSize or 12
-    local isVertical = (db.orientation == "vertical")
     local useZh = (db.labelStyle == "zh")
 
     local visibleButtons = {}
@@ -684,7 +808,6 @@ function ChatBar:Refresh()
 
         local shouldShow = enabled and (available or not db.autoHideUnavailable)
         if shouldShow then
-            btn:SetSize(btnW, btnH)
             btn.label:SetFont(palette.fontPath, fontSize, palette.fontFlags or "OUTLINE")
             btn.label:SetText(useZh and def.zh or def.en)
             self:PaintButtonState(btn, btn:IsMouseOver())
@@ -696,10 +819,44 @@ function ChatBar:Refresh()
     end
 
     local count = #visibleButtons
+    self._visibleCount = count
     if count == 0 then
         self.frame:SetSize(btnW + pad * 2, btnH + pad * 2)
         self.frame:Hide()
         return
+    end
+
+    -- Auto-fit width to ChatFrame1EditBox when docked horizontally with matchChatWidth
+    local totalW, totalH
+    local dockW
+    if isDocked and not isVertical and db.matchChatWidth ~= false then
+        local _, _, w = self:ReadChatDockRect()
+        if w and w >= 120 then
+            dockW = math.floor(w + 0.5)
+        end
+    end
+
+    if dockW then
+        totalW = dockW
+        totalH = btnH + pad * 2
+        local innerW = totalW - pad * 2 - (count - 1) * spacing
+        local baseW = math.max(16, math.floor(innerW / count))
+        local remainder = math.max(0, innerW - baseW * count)
+        for i, btn in ipairs(visibleButtons) do
+            local w = baseW + (i <= remainder and 1 or 0)
+            btn:SetSize(w, btnH)
+        end
+    else
+        for _, btn in ipairs(visibleButtons) do
+            btn:SetSize(btnW, btnH)
+        end
+        if isVertical then
+            totalW = btnW + pad * 2
+            totalH = count * btnH + (count - 1) * spacing + pad * 2
+        else
+            totalW = count * btnW + (count - 1) * spacing + pad * 2
+            totalH = btnH + pad * 2
+        end
     end
 
     for i, btn in ipairs(visibleButtons) do
@@ -713,18 +870,9 @@ function ChatBar:Refresh()
         end
     end
 
-    local totalW, totalH
-    if isVertical then
-        totalW = btnW + pad * 2
-        totalH = count * btnH + (count - 1) * spacing + pad * 2
-    else
-        totalW = count * btnW + (count - 1) * spacing + pad * 2
-        totalH = btnH + pad * 2
-    end
-
     self.frame:SetSize(totalW, totalH)
+    self:ApplyPosition()
     self:UpdateHoverAlpha()
-    self.frame:Show()
 end
 
 function ChatBar:QueueRefresh()
@@ -743,12 +891,67 @@ function ChatBar:QueueRefresh()
     end
 end
 
+function ChatBar:RegisterEditBoxCallbacks()
+    if self._editBoxCallbacksRegistered then
+        return
+    end
+    if not (EventRegistry and EventRegistry.RegisterCallback) then
+        return
+    end
+    self._editBoxCallbacksRegistered = true
+
+    local function IsMainEditBox(eb)
+        if not eb or type(eb.GetName) ~= "function" then
+            return false
+        end
+        return eb:GetName() == "ChatFrame1EditBox"
+    end
+
+    local function OnEditActive(_, eb)
+        if not IsMainEditBox(eb) then return end
+        ChatBar._editBoxActive = true
+        if ChatBar:IsDocked() then
+            ChatBar:ApplyPosition()
+        end
+        ChatBar:UpdateHoverAlpha()
+    end
+
+    local function OnEditInactive(_, eb)
+        if not IsMainEditBox(eb) then return end
+        -- Brief grace delay so clicking a ChatBar button (which blurs EditBox
+        -- on MouseDown) completes its click before the bar hides in editbox mode.
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.12, function()
+                local activeEB = _G.ChatFrame1EditBox
+                ChatBar._editBoxActive = (activeEB and activeEB:IsShown() and activeEB:HasFocus()) and true or false
+                ChatBar:UpdateHoverAlpha()
+            end)
+        else
+            ChatBar._editBoxActive = false
+            ChatBar:UpdateHoverAlpha()
+        end
+    end
+
+    EventRegistry:RegisterCallback("ChatFrame.OnEditBoxShow", OnEditActive, "XYTools_ChatBar_EBShow")
+    EventRegistry:RegisterCallback("ChatFrame.OnEditBoxFocusGained", OnEditActive, "XYTools_ChatBar_EBFocusIn")
+    EventRegistry:RegisterCallback("ChatFrame.OnEditBoxHide", OnEditInactive, "XYTools_ChatBar_EBHide")
+    EventRegistry:RegisterCallback("ChatFrame.OnEditBoxFocusLost", OnEditInactive, "XYTools_ChatBar_EBFocusOut")
+end
+
 -------------------------------------------------------------------------------
 --  Lifecycle & EUI Hooks
 -------------------------------------------------------------------------------
 function ChatBar:OnEnable()
     self:CreateBarFrame()
+    self:RegisterEditBoxCallbacks()
     self:Refresh()
+
+    -- Deferred passes so we align cleanly after EllesmereUIChat finishes
+    -- its own login PositionChatPanel pass.
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.25, function() ChatBar:Refresh() end)
+        C_Timer.After(1.20, function() ChatBar:Refresh() end)
+    end
 
     if not self.eventFrame then
         local ef = CreateFrame("Frame")
@@ -760,12 +963,21 @@ function ChatBar:OnEnable()
             "ZONE_CHANGED_NEW_AREA",
             "PLAYER_ENTERING_WORLD",
             "UPDATE_CHAT_COLOR",
+            "DISPLAY_SIZE_CHANGED",
+            "UI_SCALE_CHANGED",
+            "UPDATE_CHAT_WINDOWS",
+            "EDIT_MODE_LAYOUTS_UPDATED",
         }
         for _, ev in ipairs(events) do
-            ef:RegisterEvent(ev)
+            pcall(ef.RegisterEvent, ef, ev)
         end
-        ef:SetScript("OnEvent", function()
+        ef:SetScript("OnEvent", function(_, event)
             ChatBar:QueueRefresh()
+            if event == "PLAYER_ENTERING_WORLD" or event == "EDIT_MODE_LAYOUTS_UPDATED" then
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.4, function() ChatBar:Refresh() end)
+                end
+            end
         end)
         self.eventFrame = ef
     end
@@ -801,10 +1013,11 @@ function ChatBar:GetUnlockElements()
                 if ChatBar.frame then
                     return ChatBar.frame:GetSize()
                 end
-                return 260, 30
+                return 260, 26
             end,
             isHidden = function()
-                return not ChatBar:DB().enabled
+                local d = ChatBar:DB()
+                return (not d.enabled) or ((d.dockMode or "belowInput") == "belowInput")
             end,
             savePos = function(_, point, relPoint, x, y)
                 ChatBar:SavePosition(point, relPoint, x, y)
@@ -848,7 +1061,44 @@ local function BuildGeneralPage(W, parent, y)
         },
         {
             type = "dropdown",
+            text = L.OPT_DOCK_MODE,
+            tooltip = L.OPT_DOCK_MODE_TIP,
+            values = {
+                belowInput = L.OPT_DOCK_BELOW_INPUT,
+                free = L.OPT_DOCK_FREE,
+            },
+            order = { "belowInput", "free" },
+            getValue = function() return db.dockMode or "belowInput" end,
+            setValue = function(v)
+                db.dockMode = v
+                ChatBar:Refresh()
+                ns.RefreshPluginPage("ChatBar", false)
+            end,
+        })
+    y = y - h
+
+    _, h = W:DualRow(parent, y,
+        {
+            type = "dropdown",
+            text = L.OPT_BAR_VISIBILITY,
+            tooltip = L.OPT_BAR_VISIBILITY_TIP,
+            values = {
+                always = L.OPT_VIS_ALWAYS,
+                mouseover = L.OPT_VIS_MOUSEOVER,
+                editbox = L.OPT_VIS_EDITBOX,
+            },
+            order = { "always", "mouseover", "editbox" },
+            getValue = function() return db.barVisibility or "always" end,
+            setValue = function(v)
+                db.barVisibility = v
+                ChatBar:UpdateHoverAlpha()
+            end,
+        },
+        {
+            type = "dropdown",
             text = L.OPT_ORIENTATION,
+            disabled = function() return (db.dockMode or "belowInput") == "belowInput" end,
+            disabledTooltip = L.OPT_DOCK_FREE,
             values = {
                 horizontal = L.OPT_ORIENTATION_H,
                 vertical = L.OPT_ORIENTATION_V,
@@ -924,6 +1174,7 @@ local function BuildGeneralPage(W, parent, y)
         end,
         function()
             ChatBar:ResetPosition()
+            ChatBar:Refresh()
             ns:Print(L.MSG_POS_RESET)
         end)
     y = y - h
@@ -979,7 +1230,76 @@ local function BuildAppearancePage(W, parent, y)
     local db = ChatBar:DB()
     local _, h
 
+    local function IsDockedMode()
+        return (db.dockMode or "belowInput") == "belowInput"
+    end
+
     _, h = W:SectionHeader(parent, L.SEC_LAYOUT, y); y = y - h
+
+    _, h = W:DualRow(parent, y,
+        {
+            type = "toggle",
+            text = L.OPT_MATCH_CHAT_WIDTH,
+            tooltip = L.OPT_MATCH_CHAT_WIDTH_TIP,
+            disabled = function() return not IsDockedMode() end,
+            disabledTooltip = L.OPT_DOCK_BELOW_INPUT,
+            getValue = function() return db.matchChatWidth ~= false end,
+            setValue = function(v)
+                db.matchChatWidth = v
+                ChatBar:Refresh()
+                ns.RefreshPluginPage("ChatBar", false)
+            end,
+        },
+        {
+            type = "slider",
+            text = L.OPT_DOCK_GAP,
+            tooltip = L.OPT_DOCK_GAP_TIP,
+            min = -12,
+            max = 24,
+            step = 1,
+            disabled = function() return not IsDockedMode() end,
+            disabledTooltip = L.OPT_DOCK_BELOW_INPUT,
+            getValue = function()
+                if db.dockGap == nil then return 6 end
+                return db.dockGap
+            end,
+            setValue = function(v)
+                db.dockGap = v
+                ChatBar:ApplyPosition()
+            end,
+        })
+    y = y - h
+
+    _, h = W:DualRow(parent, y,
+        {
+            type = "slider",
+            text = L.OPT_DOCK_OFFSET_X,
+            min = -40,
+            max = 40,
+            step = 1,
+            disabled = function() return not IsDockedMode() end,
+            disabledTooltip = L.OPT_DOCK_BELOW_INPUT,
+            getValue = function() return db.dockOffsetX or 0 end,
+            setValue = function(v)
+                db.dockOffsetX = v
+                ChatBar:ApplyPosition()
+            end,
+        },
+        {
+            type = "slider",
+            text = L.OPT_DOCK_OFFSET_Y,
+            min = -40,
+            max = 40,
+            step = 1,
+            disabled = function() return not IsDockedMode() end,
+            disabledTooltip = L.OPT_DOCK_BELOW_INPUT,
+            getValue = function() return db.dockOffsetY or 0 end,
+            setValue = function(v)
+                db.dockOffsetY = v
+                ChatBar:ApplyPosition()
+            end,
+        })
+    y = y - h
 
     _, h = W:DualRow(parent, y,
         {
@@ -988,6 +1308,8 @@ local function BuildAppearancePage(W, parent, y)
             min = 20,
             max = 56,
             step = 1,
+            disabled = function() return IsDockedMode() and db.matchChatWidth ~= false end,
+            disabledTooltip = L.OPT_MATCH_CHAT_WIDTH,
             getValue = function() return db.buttonWidth or 28 end,
             setValue = function(v)
                 db.buttonWidth = v
@@ -997,10 +1319,10 @@ local function BuildAppearancePage(W, parent, y)
         {
             type = "slider",
             text = L.OPT_BUTTON_HEIGHT,
-            min = 18,
+            min = 16,
             max = 40,
             step = 1,
-            getValue = function() return db.buttonHeight or 22 end,
+            getValue = function() return db.buttonHeight or 20 end,
             setValue = function(v)
                 db.buttonHeight = v
                 ChatBar:Refresh()
@@ -1015,7 +1337,7 @@ local function BuildAppearancePage(W, parent, y)
             min = 0,
             max = 12,
             step = 1,
-            getValue = function() return db.buttonSpacing or 4 end,
+            getValue = function() return db.buttonSpacing or 3 end,
             setValue = function(v)
                 db.buttonSpacing = v
                 ChatBar:Refresh()
@@ -1039,6 +1361,20 @@ local function BuildAppearancePage(W, parent, y)
 
     _, h = W:DualRow(parent, y,
         {
+            type = "dropdown",
+            text = L.OPT_BUTTON_STYLE,
+            values = {
+                bar = L.OPT_STYLE_BAR,
+                block = L.OPT_STYLE_BLOCK,
+            },
+            order = { "bar", "block" },
+            getValue = function() return db.buttonStyle or "bar" end,
+            setValue = function(v)
+                db.buttonStyle = v
+                ChatBar:Refresh()
+            end,
+        },
+        {
             type = "toggle",
             text = L.OPT_SHOW_BAR_BG,
             tooltip = L.OPT_SHOW_BAR_BG_TIP,
@@ -1048,7 +1384,10 @@ local function BuildAppearancePage(W, parent, y)
                 ChatBar:Refresh()
                 ns.RefreshPluginPage("ChatBar", false)
             end,
-        },
+        })
+    y = y - h
+
+    _, h = W:DualRow(parent, y,
         {
             type = "slider",
             text = L.OPT_BG_ALPHA,
@@ -1057,15 +1396,12 @@ local function BuildAppearancePage(W, parent, y)
             step = 0.05,
             disabled = function() return db.showBarBg == false end,
             disabledTooltip = L.OPT_SHOW_BAR_BG,
-            getValue = function() return db.bgAlpha or 0.65 end,
+            getValue = function() return db.bgAlpha or 0.70 end,
             setValue = function(v)
                 db.bgAlpha = v
                 ChatBar:Refresh()
             end,
-        })
-    y = y - h
-
-    _, h = W:DualRow(parent, y,
+        },
         {
             type = "slider",
             text = L.OPT_BAR_ALPHA,
@@ -1073,13 +1409,12 @@ local function BuildAppearancePage(W, parent, y)
             min = 0.1,
             max = 1.0,
             step = 0.05,
-            getValue = function() return db.barAlpha or 0.85 end,
+            getValue = function() return db.barAlpha or 0.90 end,
             setValue = function(v)
                 db.barAlpha = v
                 ChatBar:UpdateHoverAlpha()
             end,
-        },
-        { type = "spacer" })
+        })
     y = y - h
 
     return math.abs(y)
