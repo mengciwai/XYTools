@@ -71,7 +71,14 @@
         "ClearOverrideBindings",
         "SecureHandlerExecute",
         "SecureHandlerWrapScript",
-        "EventRegistry"
+        "EventRegistry",
+        "TooltipDataProcessor",
+        "ItemRefTooltip",
+        "GetItemInfoInstant",
+        "GetQuestLogSpecialItemInfo",
+        "GetNumQuestLogEntries",
+        "GetQuestLogTitle",
+        "QuestieLoader"
     ],
     "diagnostics.disable": [
         "lowercase-global"

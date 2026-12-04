@@ -7,7 +7,7 @@ local EN = {
     PREFIX = "|cff0cd29f[XYTools]|r ",
 
     -- Slash commands & notices
-    SLASH_HELP = "Commands: /xy (settings), /xy chat (Chat Bar), /xy cd (Instance CD), /xy pad (Gamepad Ring), /xy pad edit|test|probe|key <KEY>, /xy reset",
+    SLASH_HELP = "Commands: /xy (settings), /xy chat (Chat Bar), /xy cd (Instance CD), /xy pad (Gamepad Ring), /xy quest (Quest Bar), /xy reset",
     ERR_NO_EUI = "EllesmereUI is not loaded; settings panel is unavailable. Modules still run with saved defaults.",
     ERR_COMBAT = "Cannot open settings panel during combat.",
     ERR_LOCKDOWN = "Chat messaging is currently restricted here; please type the channel command manually.",
@@ -300,13 +300,59 @@ local EN = {
     PR_PROBE_HEADER = "--- Gamepad Hardware Probe (Hold extra back keys while running) ---",
     PR_PROBE_NO_API = "C_GamePad API is not available on this client.",
     PR_PROBE_NO_DEVICE = "No active gamepad detected. Press a controller button first, or check /console GamePadEnable 1.",
+
+    -- QuestBar module
+    QB_TITLE = "Quest Item Bar",
+    QB_DESC = "Combat-safe quick action bar for usable quest items (including unlinked bag items) plus tooltip hints for obsolete quest items.",
+    QB_MOVER_LABEL = "XY Quest Item Bar",
+
+    QB_PAGE_GENERAL = "General",
+    QB_PAGE_APPEARANCE = "Appearance",
+
+    QB_SEC_GENERAL = "CORE FEATURES",
+    QB_SEC_TOOLTIP = "OBSOLETE ITEM TOOLTIP",
+    QB_SEC_ACTIONS = "QUICK ACTIONS",
+    QB_SEC_LAYOUT = "GRID & SIZING",
+    QB_SEC_STYLE = "THEME & OPACITY",
+
+    QB_OPT_ENABLE = "Enable Quest Item Helper",
+    QB_OPT_ENABLE_TIP = "Master toggle for both the quick quest item bar and obsolete item tooltip hints.",
+    QB_OPT_BAR_ENABLE = "Show Quick Quest Item Bar",
+    QB_OPT_BAR_ENABLE_TIP = "Display a dedicated clickable action bar for usable quest items in your bags.",
+    QB_OPT_BAG_SCAN = "Scan All Usable Bag Quest Items",
+    QB_OPT_BAG_SCAN_TIP = "Also capture usable quest items in bags that Blizzard's quest tracker failed to link.",
+    QB_OPT_STARTERS = "Include Quest-Starting Items",
+    QB_OPT_STARTERS_TIP = "Show unaccepted quest-starting items (letters, scrolls, etc.) on the bar for quick accept.",
+    QB_OPT_HIDE_EMPTY = "Hide Bar When Empty",
+    QB_OPT_HIDE_EMPTY_TIP = "Automatically hide the quest item bar when you have no usable quest items.",
+    QB_OPT_TT_ENABLE = "Obsolete Quest Item Tooltip",
+    QB_OPT_TT_ENABLE_TIP = "Annotate quest items in your bags with safe status hints (completed / abandoned / unmatched).",
+    QB_OPT_TT_ACTIVE = "Show Active Quest Match Line",
+    QB_OPT_TT_ACTIVE_TIP = "Also display a green line when a bag quest item matches an active quest in your log.",
+    QB_OPT_PER_ROW = "Buttons Per Row / Column",
+    QB_OPT_BTN_SIZE = "Button Size",
+    QB_BTN_CLEAR_IGNORED = "Restore Hidden Items",
+    QB_BTN_RESET_POS = "Reset Bar Position",
+
+    QB_TT_STARTER = "[XYTools] Quest starter: right-click or use to accept quest",
+    QB_TT_ACTIVE = "[XYTools] Active quest: %s",
+    QB_TT_COMPLETED = "[XYTools] Quest completed — safe to destroy",
+    QB_TT_COMPLETED_NAMED = "[XYTools] Quest '%s' completed — safe to destroy",
+    QB_TT_ABANDONED = "[XYTools] Previous quest '%s' is no longer in log — likely safe to destroy",
+    QB_TT_ORPHAN = "[XYTools] No matching active quest in log (destroy if abandoned/completed)",
+    QB_TIP_HIDE_HINT = "Shift+Right-Click: Hide this item from Quest Bar",
+
+    QB_MSG_IGNORED = "Hidden '%s' from Quest Item Bar (restore in /xy quest).",
+    QB_MSG_IGNORED_CLEARED = "Restored all hidden items on Quest Item Bar (%d cleared).",
+    QB_MSG_POS_RESET = "Quest Item Bar position has been reset.",
+    QB_MSG_MODULE_RESET = "Quest Item Helper settings have been reset to defaults.",
 }
 
 local ZH_CN = {
     PLUGIN_LABEL = "XY 工具箱",
     PREFIX = "|cff0cd29f[XYTools]|r ",
 
-    SLASH_HELP = "命令: /xy (设置), /xy chat (聊天条), /xy cd (副本CD), /xy pad (手柄功能环), /xy pad edit|test|probe|key <键名>, /xy reset",
+    SLASH_HELP = "命令: /xy (设置), /xy chat (聊天条), /xy cd (副本CD), /xy pad (手柄功能环), /xy quest (任务物品), /xy reset",
     ERR_NO_EUI = "未检测到 EllesmereUI，设置面板暂不可用；已启用模块仍按保存配置运行。",
     ERR_COMBAT = "战斗中无法打开设置面板。",
     ERR_LOCKDOWN = "当前处于副本/PvP 聊天限制状态，请手动输入频道指令。",
@@ -594,6 +640,52 @@ local ZH_CN = {
     PR_PROBE_HEADER = "--- 手柄硬件探针（测 C700 额外键时请按住背键再点此按钮或执行 /xy pad probe）---",
     PR_PROBE_NO_API = "当前客户端未暴露 C_GamePad 接口。",
     PR_PROBE_NO_DEVICE = "未检测到活跃手柄：请先按任意手柄按键，或确认已开启 /console GamePadEnable 1。",
+
+    -- QuestBar module
+    QB_TITLE = "任务物品助手",
+    QB_DESC = "战斗安全的快捷任务物品动作条（全背包抓取未关联任务道具），并为疑似废弃/已放弃任务物品添加 Tooltip 提示。",
+    QB_MOVER_LABEL = "XY 任务物品栏",
+
+    QB_PAGE_GENERAL = "常规功能",
+    QB_PAGE_APPEARANCE = "外观布局",
+
+    QB_SEC_GENERAL = "快捷任务物品栏",
+    QB_SEC_TOOLTIP = "废弃任务物品提示",
+    QB_SEC_ACTIONS = "快捷操作",
+    QB_SEC_LAYOUT = "网格与尺寸",
+    QB_SEC_STYLE = "主题与透明度",
+
+    QB_OPT_ENABLE = "启用任务物品助手",
+    QB_OPT_ENABLE_TIP = "总开关：控制快捷任务物品栏与废弃任务物品 Tooltip 提示。",
+    QB_OPT_BAR_ENABLE = "显示快捷任务物品栏",
+    QB_OPT_BAR_ENABLE_TIP = "在屏幕上显示可直接点击使用的任务物品快捷栏（战斗中可用）。",
+    QB_OPT_BAG_SCAN = "全背包扫描可用任务道具",
+    QB_OPT_BAG_SCAN_TIP = "不仅读取任务追踪器，还会扫描背包中所有具备使用效果的任务道具。",
+    QB_OPT_STARTERS = "包含触发新任务的道具",
+    QB_OPT_STARTERS_TIP = "将背包里尚未接取的任务触发道具（信件、卷轴等）也放入快捷栏方便一键接取。",
+    QB_OPT_HIDE_EMPTY = "无任务物品时自动隐藏",
+    QB_OPT_HIDE_EMPTY_TIP = "背包里没有可用任务物品时自动隐藏快捷栏，不占用屏幕空间。",
+    QB_OPT_TT_ENABLE = "开启废弃物品 Tooltip 提示",
+    QB_OPT_TT_ENABLE_TIP = "鼠标悬停背包里的任务物品时，根据任务进度/Questie/日志比对提示是否可摧毁（绝不自动删除）。",
+    QB_OPT_TT_ACTIVE = "显示「当前任务需要」提示",
+    QB_OPT_TT_ACTIVE_TIP = "任务物品匹配到进行中的任务时，也显示一行绿色确认提示。",
+    QB_OPT_PER_ROW = "每行/每列按钮上限",
+    QB_OPT_BTN_SIZE = "按钮大小",
+    QB_BTN_CLEAR_IGNORED = "恢复已隐藏物品",
+    QB_BTN_RESET_POS = "重置栏位位置",
+
+    QB_TT_STARTER = "[XYTools] 可触发新任务（点击或右键接取）",
+    QB_TT_ACTIVE = "[XYTools] 当前任务需要：%s",
+    QB_TT_COMPLETED = "[XYTools] 关联任务已完成，可安全摧毁",
+    QB_TT_COMPLETED_NAMED = "[XYTools] 关联任务「%s」已完成，可安全摧毁",
+    QB_TT_ABANDONED = "[XYTools] 原关联任务「%s」已不在任务日志中，可摧毁",
+    QB_TT_ORPHAN = "[XYTools] 未匹配到当前进行中的任务（若任务已放弃/已完成可摧毁）",
+    QB_TIP_HIDE_HINT = "Shift+右键: 从任务物品栏隐藏该物品",
+
+    QB_MSG_IGNORED = "已从任务物品栏隐藏「%s」（可在 /xy quest 中一键恢复）。",
+    QB_MSG_IGNORED_CLEARED = "已恢复任务物品栏所有隐藏物品（共清除 %d 项）。",
+    QB_MSG_POS_RESET = "任务物品栏位置已重置。",
+    QB_MSG_MODULE_RESET = "任务物品助手配置已恢复默认值。",
 }
 
 local L = {}

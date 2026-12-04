@@ -4,7 +4,7 @@
 ## Notes-zhCN: 面向魔兽世界无限（国服）的 EllesmereUI 扩展工具集
 ## Notes-zhTW: 面向魔獸世界無限的 EllesmereUI 擴充工具集
 ## Author: xy
-## Version: 0.3.0
+## Version: 0.4.0
 ## OptionalDeps: EllesmereUI
 ## SavedVariables: XYToolsDB
 
@@ -13,4 +13,5 @@ Core.lua
 Modules\ChatBar.lua
 Modules\InstanceCD.lua
 Modules\PadRing.lua
+Modules\QuestBar.lua
 PluginPanel.lua

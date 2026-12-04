@@ -120,6 +120,18 @@ SlashCmdList.XYTOOLS = function(msg)
         end
     end
 
+    if cmd == "quest" or cmd == "qb" or cmd == "questbar" then
+        local qb = ns:GetModule("QuestBar")
+        if sub == "clear" and qb and qb.ClearIgnoredItems then
+            qb:ClearIgnoredItems()
+            return
+        elseif sub == "reset" and qb and qb.ResetPosition then
+            qb:ResetPosition()
+            ns:Print(L.QB_MSG_POS_RESET)
+            return
+        end
+    end
+
     if cmd == "reset" then
         local chatBar = ns:GetModule("ChatBar")
         if (sub == "" or sub == "chat" or sub == "chatbar") and chatBar and chatBar.ResetPosition then
@@ -136,6 +148,11 @@ SlashCmdList.XYTOOLS = function(msg)
             padRing:ResetPosition()
             ns:Print(L.PR_MSG_POS_RESET)
         end
+        local qb = ns:GetModule("QuestBar")
+        if (sub == "" or sub == "quest" or sub == "qb" or sub == "questbar") and qb and qb.ResetPosition then
+            qb:ResetPosition()
+            ns:Print(L.QB_MSG_POS_RESET)
+        end
         return
     end
 
@@ -151,6 +168,8 @@ SlashCmdList.XYTOOLS = function(msg)
             EllesmereUI.OpenPlugin(ns.ADDON_NAME, "InstanceCD")
         elseif cmd == "pad" or cmd == "ring" or cmd == "padring" then
             EllesmereUI.OpenPlugin(ns.ADDON_NAME, "PadRing")
+        elseif cmd == "quest" or cmd == "qb" or cmd == "questbar" then
+            EllesmereUI.OpenPlugin(ns.ADDON_NAME, "QuestBar")
         else
             EllesmereUI.OpenPlugin(ns.ADDON_NAME)
         end

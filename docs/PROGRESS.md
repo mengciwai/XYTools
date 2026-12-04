@@ -4,12 +4,12 @@
 
 ## 当前状态（2026-12-04）
 
-* **版本**：`v0.3.0`
+* **版本**：`v0.4.0`
 * **仓库**：`https://github.com/mengciwai/XYTools`（Public，`main` 分支）
 * **最新验证结果**：
-  * 一期 `ChatBar` 模块已在家里 PC 国服《魔兽世界：无限》验证通过，**并已升级为类 OSTools 风格——默认数值吸附集成在聊天输入框正下方**（自动等宽、支持极简色条/色块风格及常驻/悬停/仅输入时显示，待回家复验）；
-  * 二期 `InstanceCD`（副本 CD 监控）模块已完成开发与静态检查，待回家 PC `git pull` + `/reload` 实测验证；
-  * 三期 `PadRing`（多页手柄自定义功能环 + 硬件探针）已完成开发与静态检查，手柄专题规划见 `docs/GAMEPAD_PLAN.md`，待回家 PC 实测验证并同步完成 Phase 0 摸底。
+  * 远程联调通道已打通：公司 PC 可通过 `.\scripts\deploy-remote.ps1` 秒推至家里 PC（`scripts/remote.local.json`，已 git-ignore），并可直接只读查看家里 PC 的 SavedVariables；
+  * 一期 `ChatBar` 模块已在家里 PC 验证通过，并升级为默认数值吸附在聊天输入框正下方；
+  * 二期 `InstanceCD`、三期 `PadRing`、四期 `QuestBar`（快捷任务物品栏 + 废弃任务物品 Tooltip 提示）均已完成开发与静态检查，待游戏内 `/reload` 实测。
 
 ---
 
@@ -58,6 +58,14 @@
   - 完整接入 `EllesmereUI.RegisterPlugin`（常规按键 / 环页配置 / 外观手感三页签）、`Unlock Mode` 与实时主题同步
 - [ ] 家里 PC 国服无限服实机验证 `PadRing`（含 Xbox & 拯救者 C700 串流、战斗内外施法/切页）
 - [ ] 家里 PC 完成 `docs/GAMEPAD_PLAN.md` Phase 0 摸底（`/fstack` 原生手柄按键/施法条框体名、`LB+RB+上` 任务追踪器焦点、`EllesmereUI SteamDeck d-pad helper` 背包试水），随后评估实施 Phase 2（`PadSkin` 原生手柄 EUI 换肤）
+
+### Phase 4 — 任务物品助手 (`QuestBar`)
+- [x] `XYTools/Modules/QuestBar.lua`：
+  - 四重来源抓取可用任务物品（任务追踪器特殊物品 + 全背包可用任务道具 + 触发新任务道具），支持横向/纵向网格、无物品自动隐藏、Shift+右键屏蔽与恢复
+  - 12.1 战斗安全 `SecureActionButtonTemplate`（战斗中可直接点击使用，布局变动自动脱战排队）、冷却转圈与堆叠数量显示
+  - 三层废弃任务物品 Tooltip 提示（`TooltipDataProcessor.AddTooltipPostCall`）：原生 `questID` / `QuestieDB` 自动联动 / 本地曾关联任务记忆 / 保守未匹配提示，内置经典钥匙/节杖/护符防误删白名单，绝不自动删除
+  - 完整接入 `EllesmereUI.RegisterPlugin`（常规功能 / 外观布局两页签）、`Unlock Mode`、主题同步与 `/xy quest` 斜杠命令
+- [ ] 游戏内实战验证快捷栏点击、战斗中使用及废弃物品 Tooltip 判定
 
 ---
 
