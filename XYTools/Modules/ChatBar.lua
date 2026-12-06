@@ -12,10 +12,11 @@ ChatBar.defaults = {
     dockMode = "belowInput",     -- "belowInput" | "free"
     barVisibility = "always",    -- "always" | "mouseover" | "editbox"
     matchChatWidth = true,       -- auto-stretch to chat input box width in dock mode
-    dockGap = 6,                 -- vertical gap below ChatFrame1EditBox
+    dockGap = 2,                 -- vertical gap below ChatFrame1EditBox
     dockOffsetX = 0,
     dockOffsetY = 0,
-    buttonStyle = "bar",         -- "bar" (minimal color strip) | "block" (tinted block)
+    buttonStyle = "bar",         -- "bar" (slim hover color strip) | "text" (always-visible text strip) | "block"
+    stripHeight = 5,             -- collapsed thickness in "bar" slim mode
     orientation = "horizontal",  -- "horizontal" | "vertical"
     labelStyle = ns.IS_ZH and "zh" or "en", -- "zh" | "en"
     autoHideUnavailable = true,
@@ -24,7 +25,7 @@ ChatBar.defaults = {
     showBarBg = true,
     buttonWidth = 28,
     buttonHeight = 20,
-    buttonSpacing = 3,
+    buttonSpacing = 2,
     barPadding = 3,
     fontSize = 12,
     barAlpha = 0.90,
@@ -446,6 +447,14 @@ function ChatBar:IsDocked()
     return (self:DB().dockMode or "belowInput") == "belowInput"
 end
 
+function ChatBar:IsSlimMode()
+    return (self:DB().buttonStyle or "bar") == "bar"
+end
+
+function ChatBar:IsSlimExpanded()
+    return self:IsSlimMode() and (self._isHovered == true) and (not self._hoverSuppressed)
+end
+
 function ChatBar:ApplyPosition()
     if not self.frame then
         return
@@ -457,16 +466,29 @@ function ChatBar:ApplyPosition()
         local dockL, dockB = self:ReadChatDockRect()
         if dockL and dockB then
             local gap = db.dockGap
-            if gap == nil then gap = 6 end
+            if gap == nil then gap = 2 end
             local ox = db.dockOffsetX or 0
             local oy = db.dockOffsetY or 0
-            self.frame:SetPoint(
-                "TOPLEFT",
-                UIParent,
-                "BOTTOMLEFT",
-                math.floor(dockL + ox + 0.5),
-                math.floor(dockB - gap + oy + 0.5)
-            )
+            if self:IsSlimMode() then
+                -- Anchor BOTTOMLEFT so the slim color strip sits cleanly below the
+                -- input box, expands upward on hover, and collapses back down on click.
+                local stripH = db.stripHeight or 5
+                self.frame:SetPoint(
+                    "BOTTOMLEFT",
+                    UIParent,
+                    "BOTTOMLEFT",
+                    math.floor(dockL + ox + 0.5),
+                    math.floor(dockB - gap - stripH + oy + 0.5)
+                )
+            else
+                self.frame:SetPoint(
+                    "TOPLEFT",
+                    UIParent,
+                    "BOTTOMLEFT",
+                    math.floor(dockL + ox + 0.5),
+                    math.floor(dockB - gap + oy + 0.5)
+                )
+            end
             return
         end
     end
@@ -498,7 +520,7 @@ end
 function ChatBar:ResetPosition()
     local db = self:DB()
     db.pos = nil
-    db.dockGap = 6
+    db.dockGap = 2
     db.dockOffsetX = 0
     db.dockOffsetY = 0
     self:ApplyPosition()
@@ -526,12 +548,34 @@ function ChatBar:UpdateHoverAlpha()
 
     self.frame:Show()
     if vis == "mouseover" then
-        self.frame:SetAlpha(self._isHovered and 1.0 or 0.0)
-    elseif self._isHovered then
+        self.frame:SetAlpha((self._isHovered and not self._hoverSuppressed) and 1.0 or 0.0)
+    elseif self._isHovered and not self._hoverSuppressed then
         self.frame:SetAlpha(1.0)
     else
         self.frame:SetAlpha(db.barAlpha or 0.90)
     end
+end
+
+function ChatBar:ScheduleUnsuppressCheck()
+    if self._unsuppressPending then
+        return
+    end
+    if not (C_Timer and C_Timer.After) then
+        self._hoverSuppressed = false
+        return
+    end
+    self._unsuppressPending = true
+    C_Timer.After(0.15, function()
+        ChatBar._unsuppressPending = false
+        if not ChatBar._hoverSuppressed then
+            return
+        end
+        if not ChatBar.frame or not ChatBar.frame:IsMouseOver() then
+            ChatBar._hoverSuppressed = false
+        else
+            ChatBar:ScheduleUnsuppressCheck()
+        end
+    end)
 end
 
 function ChatBar:CheckMouseLeave()
@@ -541,8 +585,15 @@ function ChatBar:CheckMouseLeave()
     if self.frame:IsMouseOver() then
         return
     end
+    local wasExpanded = self:IsSlimExpanded()
     self._isHovered = false
-    self:UpdateHoverAlpha()
+    self._hoveredBtn = nil
+    self._hoverSuppressed = false
+    if wasExpanded then
+        self:Refresh()
+    else
+        self:UpdateHoverAlpha()
+    end
 end
 
 function ChatBar:CreateBarFrame()
@@ -579,8 +630,16 @@ function ChatBar:CreateBarFrame()
     end)
 
     bar:SetScript("OnEnter", function()
+        if ChatBar._hoverSuppressed then
+            return
+        end
+        local wasExpanded = ChatBar:IsSlimExpanded()
         ChatBar._isHovered = true
-        ChatBar:UpdateHoverAlpha()
+        if ChatBar:IsSlimMode() and not wasExpanded then
+            ChatBar:Refresh()
+        else
+            ChatBar:UpdateHoverAlpha()
+        end
     end)
     bar:SetScript("OnLeave", function()
         C_Timer.After(0.05, function()
@@ -607,17 +666,30 @@ function ChatBar:CreateBarFrame()
         btn.borders = CreateBorder(btn, 1, 1, 1, 0.12)
 
         btn.label = btn:CreateFontString(nil, "OVERLAY")
+        btn.label:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
         btn.label:SetPoint("CENTER", btn, "CENTER", 0, 1)
         btn.label:SetJustifyH("CENTER")
 
         btn:SetScript("OnEnter", function(b)
+            if ChatBar._hoverSuppressed then
+                return
+            end
+            local wasExpanded = ChatBar:IsSlimExpanded()
             ChatBar._isHovered = true
-            ChatBar:UpdateHoverAlpha()
-            ChatBar:PaintButtonState(b, true)
+            ChatBar._hoveredBtn = b
+            if ChatBar:IsSlimMode() and not wasExpanded then
+                ChatBar:Refresh()
+            else
+                ChatBar:UpdateHoverAlpha()
+                ChatBar:PaintButtonState(b, true)
+            end
             ChatBar:ShowButtonTooltip(b)
         end)
 
         btn:SetScript("OnLeave", function(b)
+            if ChatBar._hoveredBtn == b then
+                ChatBar._hoveredBtn = nil
+            end
             ChatBar:PaintButtonState(b, false)
             if GameTooltip then
                 GameTooltip:Hide()
@@ -673,6 +745,19 @@ function ChatBar:ShowButtonTooltip(btn)
 end
 
 function ChatBar:OnButtonClick(btn)
+    -- In slim strip mode, immediately collapse back into the narrow color bar
+    -- right on click so the opened chat input box is never obscured.
+    if self:IsSlimMode() then
+        self._hoverSuppressed = true
+        self._isHovered = false
+        self._hoveredBtn = nil
+        if GameTooltip then
+            GameTooltip:Hide()
+        end
+        self:Refresh()
+        self:ScheduleUnsuppressCheck()
+    end
+
     local def = btn.def
     if def.kind == "action" then
         if btn._available and def.onAction then
@@ -711,6 +796,9 @@ function ChatBar:PaintButtonState(btn, hovered)
 
     if style == "block" then
         btn.accentBar:Hide()
+        btn.bg:Show()
+        btn.borders:SetShown(true)
+        btn.label:Show()
         if hovered and avail then
             btn.bg:SetColorTexture(r * 0.36 + 0.06, g * 0.36 + 0.06, b * 0.36 + 0.06, 0.92)
             btn.borders:SetColor(r, g, b, 0.95)
@@ -727,7 +815,32 @@ function ChatBar:PaintButtonState(btn, hovered)
         return
     end
 
-    -- Minimal color strip style ("bar", default - sleek OSTools / EUI look)
+    -- Slim hover color strip ("bar", default - OSTools style):
+    -- Idle / post-click: pure thin color strip with no text & no bulky frame.
+    -- Hover: expands smoothly upward to reveal crisp channel text labels.
+    if style == "bar" and not self:IsSlimExpanded() then
+        btn.bg:Hide()
+        btn.borders:SetShown(false)
+        btn.label:Hide()
+        btn.accentBar:ClearAllPoints()
+        btn.accentBar:SetAllPoints(btn)
+        btn.accentBar:Show()
+        if avail then
+            btn.accentBar:SetColorTexture(r, g, b, 0.88)
+        else
+            btn.accentBar:SetColorTexture(r, g, b, 0.24)
+        end
+        return
+    end
+
+    -- Expanded slim strip OR always-visible text strip ("text")
+    btn.bg:Show()
+    btn.borders:SetShown(true)
+    btn.label:Show()
+    btn.accentBar:ClearAllPoints()
+    btn.accentBar:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 1, 1)
+    btn.accentBar:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
+    btn.accentBar:SetHeight(2)
     btn.accentBar:Show()
     if hovered and avail then
         btn.bg:SetColorTexture(palette.panelR + 0.08, palette.panelG + 0.09, palette.panelB + 0.10, 0.92)
@@ -735,9 +848,9 @@ function ChatBar:PaintButtonState(btn, hovered)
         btn.accentBar:SetColorTexture(r, g, b, 1.0)
         btn.label:SetTextColor(r, g, b, 1.0)
     elseif avail then
-        btn.bg:SetColorTexture(palette.panelR + 0.015, palette.panelG + 0.02, palette.panelB + 0.025, 0.72)
+        btn.bg:SetColorTexture(palette.panelR + 0.015, palette.panelG + 0.02, palette.panelB + 0.025, 0.78)
         btn.borders:SetColor(1, 1, 1, 0.08)
-        btn.accentBar:SetColorTexture(r, g, b, 0.80)
+        btn.accentBar:SetColorTexture(r, g, b, 0.82)
         btn.label:SetTextColor(r, g, b, 0.95)
     else
         btn.bg:SetColorTexture(palette.panelR, palette.panelG, palette.panelB, 0.38)
@@ -765,8 +878,11 @@ function ChatBar:Refresh()
         fontPath = STANDARD_TEXT_FONT, fontFlags = "OUTLINE",
     }
 
+    local isSlim = self:IsSlimMode()
+    local isSlimCollapsed = isSlim and (not self:IsSlimExpanded())
+
     local bgAlpha = db.bgAlpha or 0.70
-    if db.showBarBg then
+    if db.showBarBg and not isSlimCollapsed then
         self.frame.bg:SetColorTexture(palette.panelR, palette.panelG, palette.panelB, bgAlpha)
         self.frame.bg:Show()
         self.frame.borders:SetColor(1, 1, 1, 0.14)
@@ -778,10 +894,11 @@ function ChatBar:Refresh()
 
     local isDocked = self:IsDocked()
     local isVertical = (not isDocked) and (db.orientation == "vertical")
-    local btnW = db.buttonWidth or 28
-    local btnH = db.buttonHeight or 20
-    local spacing = db.buttonSpacing or 3
-    local pad = db.showBarBg and (db.barPadding or 3) or 0
+    local stripH = math.max(3, math.min(12, db.stripHeight or 5))
+    local btnW = isSlimCollapsed and isVertical and stripH or (db.buttonWidth or 28)
+    local btnH = isSlimCollapsed and (not isVertical) and stripH or (db.buttonHeight or 20)
+    local spacing = db.buttonSpacing or 2
+    local pad = (db.showBarBg and not isSlimCollapsed) and (db.barPadding or 3) or 0
     local fontSize = db.fontSize or 12
     local useZh = (db.labelStyle == "zh")
 
@@ -810,7 +927,16 @@ function ChatBar:Refresh()
         if shouldShow then
             btn.label:SetFont(palette.fontPath, fontSize, palette.fontFlags or "OUTLINE")
             btn.label:SetText(useZh and def.zh or def.en)
-            self:PaintButtonState(btn, btn:IsMouseOver())
+            if isSlimCollapsed then
+                if isVertical then
+                    btn:SetHitRectInsets(-4, -4, 0, 0)
+                else
+                    btn:SetHitRectInsets(0, 0, -4, -4)
+                end
+            else
+                btn:SetHitRectInsets(0, 0, 0, 0)
+            end
+            self:PaintButtonState(btn, (not isSlimCollapsed) and (self._hoveredBtn == btn or btn:IsMouseOver()))
             btn:Show()
             visibleButtons[#visibleButtons + 1] = btn
         else
@@ -1260,7 +1386,7 @@ local function BuildAppearancePage(W, parent, y)
             disabled = function() return not IsDockedMode() end,
             disabledTooltip = L.OPT_DOCK_BELOW_INPUT,
             getValue = function()
-                if db.dockGap == nil then return 6 end
+                if db.dockGap == nil then return 2 end
                 return db.dockGap
             end,
             setValue = function(v)
@@ -1365,15 +1491,36 @@ local function BuildAppearancePage(W, parent, y)
             text = L.OPT_BUTTON_STYLE,
             values = {
                 bar = L.OPT_STYLE_BAR,
+                text = L.OPT_STYLE_TEXT,
                 block = L.OPT_STYLE_BLOCK,
             },
-            order = { "bar", "block" },
+            order = { "bar", "text", "block" },
             getValue = function() return db.buttonStyle or "bar" end,
             setValue = function(v)
                 db.buttonStyle = v
+                ChatBar._hoverSuppressed = false
                 ChatBar:Refresh()
+                ns.RefreshPluginPage("ChatBar", false)
             end,
         },
+        {
+            type = "slider",
+            text = L.OPT_STRIP_HEIGHT,
+            tooltip = L.OPT_STRIP_HEIGHT_TIP,
+            min = 3,
+            max = 12,
+            step = 1,
+            disabled = function() return (db.buttonStyle or "bar") ~= "bar" end,
+            disabledTooltip = L.OPT_STYLE_BAR,
+            getValue = function() return db.stripHeight or 5 end,
+            setValue = function(v)
+                db.stripHeight = v
+                ChatBar:Refresh()
+            end,
+        })
+    y = y - h
+
+    _, h = W:DualRow(parent, y,
         {
             type = "toggle",
             text = L.OPT_SHOW_BAR_BG,
@@ -1384,10 +1531,7 @@ local function BuildAppearancePage(W, parent, y)
                 ChatBar:Refresh()
                 ns.RefreshPluginPage("ChatBar", false)
             end,
-        })
-    y = y - h
-
-    _, h = W:DualRow(parent, y,
+        },
         {
             type = "slider",
             text = L.OPT_BG_ALPHA,
@@ -1401,7 +1545,10 @@ local function BuildAppearancePage(W, parent, y)
                 db.bgAlpha = v
                 ChatBar:Refresh()
             end,
-        },
+        })
+    y = y - h
+
+    _, h = W:DualRow(parent, y,
         {
             type = "slider",
             text = L.OPT_BAR_ALPHA,
@@ -1414,7 +1561,8 @@ local function BuildAppearancePage(W, parent, y)
                 db.barAlpha = v
                 ChatBar:UpdateHoverAlpha()
             end,
-        })
+        },
+        { type = "spacer" })
     y = y - h
 
     return math.abs(y)

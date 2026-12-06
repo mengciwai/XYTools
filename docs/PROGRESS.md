@@ -4,11 +4,11 @@
 
 ## 当前状态（2026-12-06）
 
-* **版本**：`v0.4.2`
+* **版本**：`v0.4.3`
 * **仓库**：`https://github.com/mengciwai/XYTools`（Public，`main` 分支）
 * **最新验证与修复**：
-  * `v0.4.1` 引入内置诊断日志（`XYToolsDB._errors` / `_diag`）与全链路 `xpcall` 故障隔离后，在家里 PC 秒定位根因：`QuestBar.lua` 的 `btn.badge:SetText("!")` 在 `SetFont` 之前调用导致 `FontString:SetText(): Font not set`；同时全面扫出 `PadRing.lua` 拖拽编辑器内 5 处同款 `SetFont` 前置缺失隐患；
-  * `v0.4.2` 已一并修复 `QuestBar.lua` 与 `PadRing.lua` 所有 `FontString` 默认字体初始化，并同步推送到家里 PC；EUI 面板注册与 4 模块全部就绪待 `/reload` 复验。
+  * `v0.4.2` 修复 `QuestBar` 与 `PadRing` 编辑器 `FontString:SetFont` 前置缺失报错后，4 个模块与 EUI 面板已全部恢复正常；
+  * `v0.4.3` 按 OSTools 手感重做 `ChatBar` 默认「极简色带」模式：常态为 5px 纯色细条（无厚底框/无常驻字），鼠标悬停自动向上展开频道文字，点击后立即收起为 5px 细条并隐藏 Tooltip，绝不遮挡聊天输入框（另保留「常驻文字底条」与「经典色块风格」可选）。
 
 ---
 
