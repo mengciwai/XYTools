@@ -4,12 +4,11 @@
 
 ## 当前状态（2026-12-06）
 
-* **版本**：`v0.4.1`
+* **版本**：`v0.4.2`
 * **仓库**：`https://github.com/mengciwai/XYTools`（Public，`main` 分支）
 * **最新验证与修复**：
-  * 远程诊断家里 PC `XYTools.lua` SavedVariables，定位 `PLAYER_LOGIN` 缺少模块级 `xpcall` 故障隔离，导致 `PadRing`/`QuestBar` 阶段出现异常时直接中断 `ns:InitPluginPanel()`（进而导致 EUI 侧边栏 `XY 工具箱` 消失）；
-  * `v0.4.1` 已在 `Core.lua` / `PluginPanel.lua` 引入全链路 `xpcall` 故障隔离、内置错误日志落盘（`XYToolsDB._errors` + `XYToolsDB._diag`，无需 BugGrabber 即可远程查看报错堆栈）及 `/xy diag` 命令，并对 `PadRing.lua`（`pcall` 事件注册、控制按钮模板与任务日志扫描防护）及 `QuestBar.lua`（`pcall` 与 Secret Value 防护）完成加固。
-  * 一期 `ChatBar`、二期 `InstanceCD` 已在家里 PC 实际记录进本数据；三期 `PadRing` 与四期 `QuestBar` 待 `/reload` 复验。
+  * `v0.4.1` 引入内置诊断日志（`XYToolsDB._errors` / `_diag`）与全链路 `xpcall` 故障隔离后，在家里 PC 秒定位根因：`QuestBar.lua` 的 `btn.badge:SetText("!")` 在 `SetFont` 之前调用导致 `FontString:SetText(): Font not set`；同时全面扫出 `PadRing.lua` 拖拽编辑器内 5 处同款 `SetFont` 前置缺失隐患；
+  * `v0.4.2` 已一并修复 `QuestBar.lua` 与 `PadRing.lua` 所有 `FontString` 默认字体初始化，并同步推送到家里 PC；EUI 面板注册与 4 模块全部就绪待 `/reload` 复验。
 
 ---
 

@@ -842,10 +842,12 @@ function QuestBar:CreateBarFrame()
         btn.borders = CreateBorder(btn, 1, 1, 1, 0.20)
 
         btn.count = btn:CreateFontString(nil, "OVERLAY")
+        btn.count:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
         btn.count:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
         btn.count:SetJustifyH("RIGHT")
 
         btn.badge = btn:CreateFontString(nil, "OVERLAY")
+        btn.badge:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
         btn.badge:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -1)
         btn.badge:SetText("!")
         btn.badge:SetTextColor(1.00, 0.85, 0.15, 1.0)
