@@ -315,8 +315,8 @@ local function ScanQuestItems(maxSlots)
             local questID = C_QuestLog.GetQuestIDForQuestWatchIndex(i)
             local logIndex = questID and C_QuestLog.GetLogIndexForQuestID(questID)
             if logIndex then
-                local link, icon = GetQuestLogSpecialItemInfo(logIndex)
-                if link then
+                local ok, link, icon = pcall(GetQuestLogSpecialItemInfo, logIndex)
+                if ok and link then
                     AddQuestItem(nil, link, icon)
                 end
             end
@@ -335,9 +335,16 @@ local function ScanQuestItems(maxSlots)
             if #results >= maxSlots then
                 break
             end
-            local link, icon = GetQuestLogSpecialItemInfo(i)
-            if link then
-                AddQuestItem(nil, link, icon)
+            local isHeader = false
+            if C_QuestLog and C_QuestLog.GetInfo then
+                local info = C_QuestLog.GetInfo(i)
+                isHeader = (not info) or (info.isHeader == true)
+            end
+            if not isHeader then
+                local ok, link, icon = pcall(GetQuestLogSpecialItemInfo, i)
+                if ok and link then
+                    AddQuestItem(nil, link, icon)
+                end
             end
         end
     end
@@ -1086,7 +1093,7 @@ function PadRing:EnsureFrames()
     self.confirmBtn = confirmBtn
 
     local function MakeControlBtn(name, snippet)
-        local b = CreateFrame("Button", name, UIParent, "SecureHandlerClickTemplate")
+        local b = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
         b:RegisterForClicks("AnyDown")
         SecureHandlerWrapScript(b, "OnClick", driver, snippet)
         return b
@@ -1565,7 +1572,8 @@ function PadRing:ApplySlotAttributes()
     local pageHint = (db.pageSwitchMode == "dpad_lr") and L.PR_HINT_DPAD or L.PR_HINT_BUMPER
     local actHint = (db.triggerMode == "hold") and L.PR_HINT_HOLD or L.PR_HINT_TOGGLE
     self.hintFrame.text:SetText(pageHint .. "   ·   " .. actHint)
-    self.hintFrame:SetWidth(math.max(220, (self.hintFrame.text:GetStringWidth() or 200) + 24))
+    local hintW = self.hintFrame.text:GetStringWidth()
+    self.hintFrame:SetWidth(math.max(220, (IsSafeNumber(hintW) and hintW or 200) + 24))
 
     self._resolvedMeta = self._resolvedMeta or {}
 
@@ -1893,13 +1901,18 @@ function PadRing:OnEnable()
 
     if not self.eventFrame then
         local ef = CreateFrame("Frame")
-        ef:RegisterEvent("PLAYER_REGEN_ENABLED")
-        ef:RegisterEvent("BAG_UPDATE_DELAYED")
-        ef:RegisterEvent("QUEST_LOG_UPDATE")
-        ef:RegisterEvent("QUEST_WATCH_LIST_CHANGED")
-        ef:RegisterEvent("SPELLS_CHANGED")
-        ef:RegisterEvent("PLAYER_ENTERING_WORLD")
-        ef:RegisterEvent("UPDATE_BINDINGS")
+        local events = {
+            "PLAYER_REGEN_ENABLED",
+            "BAG_UPDATE_DELAYED",
+            "QUEST_LOG_UPDATE",
+            "QUEST_WATCH_LIST_CHANGED",
+            "SPELLS_CHANGED",
+            "PLAYER_ENTERING_WORLD",
+            "UPDATE_BINDINGS",
+        }
+        for _, ev in ipairs(events) do
+            pcall(ef.RegisterEvent, ef, ev)
+        end
 
         ef:SetScript("OnEvent", function(_, event)
             if event == "PLAYER_REGEN_ENABLED" then

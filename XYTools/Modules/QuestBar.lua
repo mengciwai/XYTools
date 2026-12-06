@@ -312,13 +312,14 @@ function QuestBar:ScanAll()
             title, isHeader, questID = t, h, qid
         end
 
-        if questID and questID > 0 and not isHeader then
-            activeQuestMap[questID] = title or ("Quest #" .. tostring(questID))
+        if type(questID) == "number" and not IsSecret(questID) and questID > 0 and not isHeader then
+            local safeTitle = (type(title) == "string" and not IsSecret(title) and title ~= "") and title or ("Quest #" .. tostring(questID))
+            activeQuestMap[questID] = safeTitle
 
             -- Linked special quest item
             if GetQuestLogSpecialItemInfo then
-                local link, icon = GetQuestLogSpecialItemInfo(i)
-                local itemID = ParseItemIDFromLink(link)
+                local okSp, link, icon = pcall(GetQuestLogSpecialItemInfo, i)
+                local itemID = okSp and ParseItemIDFromLink(link) or nil
                 if itemID and not specialItemMap[itemID] then
                     specialItemMap[itemID] = {
                         questID = questID,
@@ -357,18 +358,26 @@ function QuestBar:ScanAll()
             for slot = 1, numSlots do
                 local info = C_Container.GetContainerItemInfo(bag, slot)
                 local itemID = info and info.itemID
-                if itemID then
+                if type(itemID) == "number" and not IsSecret(itemID) then
                     local isQuestItem = false
                     local starterQuestID = nil
                     local isStarterActive = false
                     if C_Container.GetContainerItemQuestInfo then
-                        local qi = C_Container.GetContainerItemQuestInfo(bag, slot)
-                        if qi then
-                            if qi.isQuestItem then isQuestItem = true end
-                            if qi.questID and qi.questID > 0 then
-                                starterQuestID = qi.questID
-                                isStarterActive = qi.isActive == true
+                        local okQ, qi, qidFallback, activeFallback = pcall(C_Container.GetContainerItemQuestInfo, bag, slot)
+                        if okQ then
+                            if type(qi) == "table" then
+                                if qi.isQuestItem then isQuestItem = true end
+                                if type(qi.questID) == "number" and not IsSecret(qi.questID) and qi.questID > 0 then
+                                    starterQuestID = qi.questID
+                                    isStarterActive = qi.isActive == true
+                                    isQuestItem = true
+                                end
+                            elseif qi == true then
                                 isQuestItem = true
+                                if type(qidFallback) == "number" and not IsSecret(qidFallback) and qidFallback > 0 then
+                                    starterQuestID = qidFallback
+                                    isStarterActive = activeFallback == true
+                                end
                             end
                         end
                     end

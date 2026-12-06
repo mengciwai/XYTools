@@ -22,25 +22,40 @@ function ns:InitPluginPanel()
     end
     self._pluginPanelInitialized = true
 
+    local diag = self.GetDiag and self:GetDiag() or nil
+
     if EllesmereUI and EllesmereUI.RegisterPlugin then
         local moduleSpecs = {}
         for _, key in ipairs(self.moduleOrder) do
             local mod = self.modules[key]
             if mod and mod.GetPluginModuleSpec then
-                local spec = mod:GetPluginModuleSpec()
-                if spec then
+                local ok, spec = self:SafeCall("Spec:" .. key, mod.GetPluginModuleSpec, mod)
+                if ok and spec then
                     moduleSpecs[#moduleSpecs + 1] = spec
                 end
             end
         end
 
         if #moduleSpecs > 0 then
-            EllesmereUI.RegisterPlugin(self.ADDON_NAME, {
+            local callOk, regOk = self:SafeCall("RegisterPlugin", EllesmereUI.RegisterPlugin, self.ADDON_NAME, {
                 label = L.PLUGIN_LABEL,
                 position = "bottom",
                 modules = moduleSpecs,
             })
+            if diag then
+                diag.specCount = #moduleSpecs
+                diag.pluginRegistered = (callOk and regOk == true) and true or false
+                if EllesmereUI.IsPluginRegistered then
+                    diag.isPluginRegistered = EllesmereUI.IsPluginRegistered(self.ADDON_NAME) == true
+                end
+            end
+        elseif diag then
+            diag.specCount = 0
+            diag.pluginRegistered = false
         end
+    elseif diag then
+        diag.pluginRegistered = false
+        diag.missingRegisterPlugin = true
     end
 
     -- Register Unlock Mode movers AFTER RegisterPlugin so GetPluginModuleKey resolves.
@@ -49,8 +64,8 @@ function ns:InitPluginPanel()
         for _, key in ipairs(self.moduleOrder) do
             local mod = self.modules[key]
             if mod and mod.GetUnlockElements then
-                local list = mod:GetUnlockElements()
-                if type(list) == "table" then
+                local ok, list = self:SafeCall("Unlock:" .. key, mod.GetUnlockElements, mod)
+                if ok and type(list) == "table" then
                     for _, elem in ipairs(list) do
                         unlockElements[#unlockElements + 1] = EllesmereUI.MakeUnlockElement(elem)
                     end
@@ -58,7 +73,10 @@ function ns:InitPluginPanel()
             end
         end
         if #unlockElements > 0 then
-            EllesmereUI:RegisterUnlockElements(unlockElements, self.ADDON_NAME)
+            self:SafeCall("RegisterUnlockElements", EllesmereUI.RegisterUnlockElements, EllesmereUI, unlockElements, self.ADDON_NAME)
+        end
+        if diag then
+            diag.unlockCount = #unlockElements
         end
     end
 end
@@ -77,6 +95,37 @@ SlashCmdList.XYTOOLS = function(msg)
 
     if cmd == "help" or cmd == "?" then
         ns:Print(L.SLASH_HELP)
+        return
+    end
+
+    if cmd == "diag" or cmd == "debug" then
+        local db = _G.XYToolsDB
+        if sub == "clear" and type(db) == "table" then
+            db._errors = {}
+            ns:Print("Diagnostics error log cleared.")
+            return
+        end
+        local diag = ns.GetDiag and ns:GetDiag() or {}
+        local mods = {}
+        for _, key in ipairs(ns.moduleOrder) do
+            local st = (diag.moduleStatus and diag.moduleStatus[key]) or "unknown"
+            mods[#mods + 1] = key .. "=" .. tostring(st)
+        end
+        ns:Print(string.format("v%s | EUI=%s(API %s) | Reg=%s | Modules: %s",
+            tostring(ns.VERSION),
+            tostring(diag.euiLoaded),
+            tostring(diag.euiPluginApi),
+            tostring(diag.pluginRegistered),
+            table.concat(mods, ", ")))
+        local errs = type(db) == "table" and type(db._errors) == "table" and db._errors or {}
+        ns:Print(string.format("Recorded errors: %d (use /xy diag clear to reset)", #errs))
+        for i = math.max(1, #errs - 2), #errs do
+            local e = errs[i]
+            if e then
+                local firstLine = tostring(e.error or ""):match("^([^\n]+)") or ""
+                ns:Print(string.format("  [%s] %s: %s", tostring(e.time), tostring(e.stage), firstLine))
+            end
+        end
         return
     end
 

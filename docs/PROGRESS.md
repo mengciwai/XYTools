@@ -2,14 +2,14 @@
 
 > 每次在公司或家里完成一个阶段后更新本文件并推送至 GitHub，方便另一台 PC 新开会话立刻了解现状。
 
-## 当前状态（2026-12-04）
+## 当前状态（2026-12-06）
 
-* **版本**：`v0.4.0`
+* **版本**：`v0.4.1`
 * **仓库**：`https://github.com/mengciwai/XYTools`（Public，`main` 分支）
-* **最新验证结果**：
-  * 远程联调通道已打通：公司 PC 可通过 `.\scripts\deploy-remote.ps1` 秒推至家里 PC（`scripts/remote.local.json`，已 git-ignore），并可直接只读查看家里 PC 的 SavedVariables；
-  * 一期 `ChatBar` 模块已在家里 PC 验证通过，并升级为默认数值吸附在聊天输入框正下方；
-  * 二期 `InstanceCD`、三期 `PadRing`、四期 `QuestBar`（快捷任务物品栏 + 废弃任务物品 Tooltip 提示）均已完成开发与静态检查，待游戏内 `/reload` 实测。
+* **最新验证与修复**：
+  * 远程诊断家里 PC `XYTools.lua` SavedVariables，定位 `PLAYER_LOGIN` 缺少模块级 `xpcall` 故障隔离，导致 `PadRing`/`QuestBar` 阶段出现异常时直接中断 `ns:InitPluginPanel()`（进而导致 EUI 侧边栏 `XY 工具箱` 消失）；
+  * `v0.4.1` 已在 `Core.lua` / `PluginPanel.lua` 引入全链路 `xpcall` 故障隔离、内置错误日志落盘（`XYToolsDB._errors` + `XYToolsDB._diag`，无需 BugGrabber 即可远程查看报错堆栈）及 `/xy diag` 命令，并对 `PadRing.lua`（`pcall` 事件注册、控制按钮模板与任务日志扫描防护）及 `QuestBar.lua`（`pcall` 与 Secret Value 防护）完成加固。
+  * 一期 `ChatBar`、二期 `InstanceCD` 已在家里 PC 实际记录进本数据；三期 `PadRing` 与四期 `QuestBar` 待 `/reload` 复验。
 
 ---
 
